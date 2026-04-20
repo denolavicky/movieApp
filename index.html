@@ -1,0 +1,535 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>VibeFlix</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background-color: #050505; font-family: 'Segoe UI', sans-serif; display: flex; min-height: 100vh; }
+
+    /* ── Sidebar ── */
+    #sidebar {
+      width: 240px;
+      min-height: 100vh;
+      background: #0a0a12;
+      border-right: 1px solid rgba(139,92,246,0.15);
+      display: flex;
+      flex-direction: column;
+      position: fixed;
+      top: 0; left: 0; bottom: 0;
+      z-index: 100;
+      transition: transform 0.3s ease, width 0.3s ease;
+      overflow: hidden;
+    }
+    #sidebar.collapsed { width: 68px; }
+    #sidebar.mobile-hidden { transform: translateX(-100%); }
+
+    .sidebar-logo {
+      padding: 22px 20px 18px;
+      border-bottom: 1px solid rgba(139,92,246,0.12);
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-shrink: 0;
+    }
+    .logo-icon {
+      width: 36px; height: 36px;
+      background: linear-gradient(135deg, #7c3aed, #a78bfa);
+      border-radius: 10px;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0;
+      font-size: 18px;
+    }
+    .logo-text {
+      font-size: 22px; font-weight: 900;
+      color: #a78bfa; white-space: nowrap;
+      transition: opacity 0.2s;
+    }
+    #sidebar.collapsed .logo-text { opacity: 0; pointer-events: none; }
+
+    .sidebar-section {
+      padding: 18px 12px 8px;
+      font-size: 10px;
+      font-weight: 700;
+      color: rgba(139,92,246,0.5);
+      letter-spacing: 1.5px;
+      text-transform: uppercase;
+      white-space: nowrap;
+      overflow: hidden;
+      transition: opacity 0.2s;
+    }
+    #sidebar.collapsed .sidebar-section { opacity: 0; }
+
+    .nav-item {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      padding: 10px 14px;
+      margin: 2px 8px;
+      border-radius: 12px;
+      cursor: pointer;
+      color: #9ca3af;
+      font-size: 14px;
+      font-weight: 500;
+      white-space: nowrap;
+      transition: background 0.2s, color 0.2s;
+      user-select: none;
+    }
+    .nav-item:hover { background: rgba(139,92,246,0.1); color: #c4b5fd; }
+    .nav-item.active {
+      background: rgba(139,92,246,0.18);
+      color: #a78bfa;
+      border: 1px solid rgba(139,92,246,0.25);
+    }
+    .nav-icon {
+      width: 36px; height: 36px;
+      display: flex; align-items: center; justify-content: center;
+      flex-shrink: 0; font-size: 18px;
+      border-radius: 9px;
+    }
+    .nav-item.active .nav-icon { background: rgba(139,92,246,0.2); }
+    .nav-label { transition: opacity 0.2s; }
+    #sidebar.collapsed .nav-label { opacity: 0; pointer-events: none; }
+
+    .genre-pill {
+      display: flex; align-items: center; gap: 10px;
+      padding: 8px 14px; margin: 2px 8px;
+      border-radius: 10px; cursor: pointer;
+      color: #6b7280; font-size: 13px; font-weight: 500;
+      white-space: nowrap; transition: all 0.2s;
+    }
+    .genre-pill:hover { background: rgba(139,92,246,0.08); color: #c4b5fd; }
+    .genre-pill.active { color: #a78bfa; background: rgba(139,92,246,0.12); }
+    .genre-dot {
+      width: 8px; height: 8px; border-radius: 50%;
+      background: rgba(139,92,246,0.4); flex-shrink: 0;
+      transition: background 0.2s;
+    }
+    .genre-pill.active .genre-dot { background: #7c3aed; }
+    #sidebar.collapsed .genre-pill .nav-label { opacity: 0; }
+
+    .collapse-btn {
+      margin: auto 8px 16px;
+      display: flex; align-items: center; gap: 10px;
+      padding: 10px 14px; border-radius: 12px;
+      cursor: pointer; color: #6b7280; font-size: 13px;
+      transition: all 0.2s; user-select: none;
+    }
+    .collapse-btn:hover { background: rgba(139,92,246,0.1); color: #a78bfa; }
+    .collapse-icon { flex-shrink: 0; font-size: 18px; transition: transform 0.3s; }
+    #sidebar.collapsed .collapse-icon { transform: rotate(180deg); }
+    #sidebar.collapsed .collapse-btn .nav-label { opacity: 0; }
+
+    /* ── Mobile overlay ── */
+    #overlay {
+      display: none;
+      position: fixed; inset: 0;
+      background: rgba(0,0,0,0.6);
+      z-index: 99;
+      backdrop-filter: blur(2px);
+    }
+    #overlay.visible { display: block; }
+
+    /* ── Main layout ── */
+    #mainWrap {
+      margin-left: 240px;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-height: 100vh;
+      transition: margin-left 0.3s ease;
+    }
+    #mainWrap.sidebar-collapsed { margin-left: 68px; }
+
+    @media (max-width: 768px) {
+      #mainWrap { margin-left: 0 !important; }
+      #sidebar { width: 240px !important; }
+    }
+
+    /* ── Header ── */
+    #topbar {
+      position: sticky; top: 0; z-index: 50;
+      display: flex; align-items: center; gap: 12px;
+      padding: 14px 20px;
+      background: rgba(5,5,5,0.88);
+      backdrop-filter: blur(14px);
+      border-bottom: 1px solid rgba(139,92,246,0.15);
+    }
+    #menuBtn {
+      display: none;
+      width: 38px; height: 38px;
+      align-items: center; justify-content: center;
+      border-radius: 10px; cursor: pointer;
+      background: rgba(139,92,246,0.1);
+      color: #a78bfa; font-size: 20px; flex-shrink: 0;
+    }
+    @media (max-width: 768px) { #menuBtn { display: flex; } }
+
+    /* ── Search bar ── */
+    .search-wrap { position: relative; flex: 1; max-width: 520px; }
+    .search-wrap svg { position: absolute; left: 14px; top: 50%; transform: translateY(-50%); color: #7c3aed; }
+    #movieSearch {
+      width: 100%; height: 44px;
+      padding: 0 16px 0 44px;
+      background: #111118;
+      border: 1px solid rgba(139,92,246,0.3);
+      border-radius: 14px;
+      color: #fff; font-size: 14px;
+      transition: box-shadow 0.2s, border-color 0.2s;
+    }
+    #movieSearch::placeholder { color: #4b5563; }
+    #movieSearch:focus {
+      outline: none;
+      box-shadow: 0 0 0 3px rgba(139,92,246,0.4), 0 0 14px rgba(139,92,246,0.25);
+      border-color: rgba(139,92,246,0.6);
+    }
+
+    /* ── Content ── */
+    #contentArea { flex: 1; padding: 24px 20px; }
+
+    /* ── Grid ── */
+    #movieGrid {
+      display: grid;
+      gap: 18px;
+      grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+    }
+
+    /* ── Cards ── */
+    .movie-card {
+      background: #0e0e16;
+      border: 1px solid rgba(139,92,246,0.15);
+      border-radius: 18px;
+      overflow: hidden;
+      cursor: pointer;
+      display: flex; flex-direction: column;
+      transition: transform 0.3s ease, box-shadow 0.3s ease;
+      animation: fadeSlideUp 0.4s ease both;
+    }
+    .movie-card:hover {
+      transform: translateY(-5px);
+      box-shadow: 0 0 22px 3px rgba(139,92,246,0.5);
+    }
+    .card-img-wrap { aspect-ratio: 2/3; overflow: hidden; background: #0a0a12; }
+    .card-img-wrap img { width: 100%; height: 100%; object-fit: cover; transition: transform 0.4s ease; }
+    .movie-card:hover .card-img-wrap img { transform: scale(1.06); }
+    .card-body { padding: 10px 12px 12px; display: flex; flex-direction: column; gap: 6px; }
+    .card-title {
+      font-size: 12px; font-weight: 600; color: #e5e7eb;
+      white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+    }
+    .card-meta { display: flex; align-items: center; justify-content: space-between; }
+    .stars { font-size: 10px; color: #f59e0b; letter-spacing: 1px; }
+    .rating-badge {
+      font-size: 10px; font-weight: 700; padding: 2px 7px;
+      border-radius: 999px; color: #a78bfa;
+      background: rgba(139,92,246,0.18);
+      border: 1px solid rgba(139,92,246,0.35);
+    }
+
+    /* ── Spinner ── */
+    .spinner-wrap { display: flex; justify-content: center; align-items: center; padding: 80px 0; grid-column: 1/-1; }
+    .spinner { width: 44px; height: 44px; border: 4px solid rgba(139,92,246,0.15); border-top-color: #7c3aed; border-radius: 50%; animation: spin 0.75s linear infinite; }
+    @keyframes spin { to { transform: rotate(360deg); } }
+    @keyframes fadeSlideUp { from { opacity:0; transform: translateY(24px); } to { opacity:1; transform: translateY(0); } }
+
+    /* ── Section bar ── */
+    .section-bar { display: flex; align-items: center; gap: 10px; margin-bottom: 16px; }
+    .section-bar-line { width: 3px; height: 18px; background: #7c3aed; border-radius: 999px; }
+    .section-bar h2 { font-size: 15px; font-weight: 600; color: #d1d5db; }
+
+    @media (max-width: 480px) {
+      #movieGrid { grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 12px; }
+      #contentArea { padding: 16px 12px; }
+    }
+  </style>
+</head>
+<body class="text-white">
+
+  <!-- ── Sidebar ── -->
+  <aside id="sidebar">
+    <div class="sidebar-logo">
+      <div class="logo-icon">🎬</div>
+      <span class="logo-text">Vibe<span style="color:#7c3aed;">Flix</span></span>
+    </div>
+
+    <div class="sidebar-section">Discover</div>
+    <div class="nav-item active" data-section="nowplaying">
+      <div class="nav-icon">▶️</div>
+      <span class="nav-label">Now Playing</span>
+    </div>
+    <div class="nav-item" data-section="popular">
+      <div class="nav-icon">🔥</div>
+      <span class="nav-label">Popular</span>
+    </div>
+    <div class="nav-item" data-section="toprated">
+      <div class="nav-icon">⭐</div>
+      <span class="nav-label">Top Rated</span>
+    </div>
+    <div class="nav-item" data-section="upcoming">
+      <div class="nav-icon">🗓️</div>
+      <span class="nav-label">Upcoming</span>
+    </div>
+
+    <div class="sidebar-section">Genres</div>
+    <div style="overflow-y: auto; flex: 1;">
+      <div class="genre-pill" data-genre="" data-label="All Genres">
+        <div class="genre-dot"></div>
+        <span class="nav-label">All Genres</span>
+      </div>
+      <div class="genre-pill" data-genre="28" data-label="Action">
+        <div class="genre-dot"></div><span class="nav-label">Action</span>
+      </div>
+      <div class="genre-pill" data-genre="35" data-label="Comedy">
+        <div class="genre-dot"></div><span class="nav-label">Comedy</span>
+      </div>
+      <div class="genre-pill" data-genre="18" data-label="Drama">
+        <div class="genre-dot"></div><span class="nav-label">Drama</span>
+      </div>
+      <div class="genre-pill" data-genre="27" data-label="Horror">
+        <div class="genre-dot"></div><span class="nav-label">Horror</span>
+      </div>
+      <div class="genre-pill" data-genre="878" data-label="Sci-Fi">
+        <div class="genre-dot"></div><span class="nav-label">Sci-Fi</span>
+      </div>
+      <div class="genre-pill" data-genre="53" data-label="Thriller">
+        <div class="genre-dot"></div><span class="nav-label">Thriller</span>
+      </div>
+      <div class="genre-pill" data-genre="10749" data-label="Romance">
+        <div class="genre-dot"></div><span class="nav-label">Romance</span>
+      </div>
+      <div class="genre-pill" data-genre="16" data-label="Animation">
+        <div class="genre-dot"></div><span class="nav-label">Animation</span>
+      </div>
+      <div class="genre-pill" data-genre="12" data-label="Adventure">
+        <div class="genre-dot"></div><span class="nav-label">Adventure</span>
+      </div>
+      <div class="genre-pill" data-genre="14" data-label="Fantasy">
+        <div class="genre-dot"></div><span class="nav-label">Fantasy</span>
+      </div>
+      <div class="genre-pill" data-genre="80" data-label="Crime">
+        <div class="genre-dot"></div><span class="nav-label">Crime</span>
+      </div>
+      <div class="genre-pill" data-genre="99" data-label="Documentary">
+        <div class="genre-dot"></div><span class="nav-label">Documentary</span>
+      </div>
+    </div>
+
+    <div class="collapse-btn" id="collapseBtn">
+      <span class="collapse-icon">◀</span>
+      <span class="nav-label">Collapse</span>
+    </div>
+  </aside>
+
+  <!-- Mobile overlay -->
+  <div id="overlay"></div>
+
+  <!-- ── Main ── -->
+  <div id="mainWrap">
+
+    <!-- Topbar -->
+    <header id="topbar">
+      <div id="menuBtn">☰</div>
+      <div class="search-wrap">
+        <svg xmlns="http://www.w3.org/2000/svg" width="16" height="16" fill="none" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2">
+          <path stroke-linecap="round" stroke-linejoin="round" d="M21 21l-4.35-4.35M17 11A6 6 0 1 1 5 11a6 6 0 0 1 12 0z"/>
+        </svg>
+        <input id="movieSearch" type="text" placeholder="Search for movies..." />
+      </div>
+    </header>
+
+    <!-- Content -->
+    <div id="contentArea">
+      <div class="section-bar">
+        <div class="section-bar-line"></div>
+        <h2 id="sectionTitle">Now Playing</h2>
+      </div>
+      <div id="movieGrid"></div>
+      <div id="statusMsg" class="hidden" style="text-align:center; padding: 80px 0;">
+        <div style="font-size:48px; margin-bottom:12px;">🎬</div>
+        <p style="color:#6b7280;">No movies found.</p>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // ─── CONFIG ───────────────────────────────────────────────
+    const API_KEY  = 'a7e2748fa5fbb165b79b2ce16823cd18';
+    const BASE_URL = 'https://api.themoviedb.org/3';
+    const IMG_BASE = 'https://image.tmdb.org/t/p/w500';
+    const FALLBACK = 'https://via.placeholder.com/500x750/111118/7c3aed?text=No+Poster';
+
+    // ─── STATE ────────────────────────────────────────────────
+    let currentSection = 'nowplaying';
+    let currentGenre   = '';
+    let currentQuery   = '';
+
+    // ─── DOM ──────────────────────────────────────────────────
+    const grid      = document.getElementById('movieGrid');
+    const titleEl   = document.getElementById('sectionTitle');
+    const statusMsg = document.getElementById('statusMsg');
+    const sidebar   = document.getElementById('sidebar');
+    const mainWrap  = document.getElementById('mainWrap');
+    const overlay   = document.getElementById('overlay');
+    const menuBtn   = document.getElementById('menuBtn');
+    const collapseBtn = document.getElementById('collapseBtn');
+    const searchInput = document.getElementById('movieSearch');
+
+    // ─── SIDEBAR COLLAPSE (desktop) ───────────────────────────
+    let collapsed = false;
+    collapseBtn.addEventListener('click', () => {
+      collapsed = !collapsed;
+      sidebar.classList.toggle('collapsed', collapsed);
+      mainWrap.classList.toggle('sidebar-collapsed', collapsed);
+    });
+
+    // ─── MOBILE SIDEBAR ───────────────────────────────────────
+    menuBtn.addEventListener('click', () => {
+      sidebar.classList.remove('mobile-hidden');
+      overlay.classList.add('visible');
+    });
+    overlay.addEventListener('click', () => {
+      sidebar.classList.add('mobile-hidden');
+      overlay.classList.remove('visible');
+    });
+
+    // Init mobile state
+    if (window.innerWidth <= 768) sidebar.classList.add('mobile-hidden');
+    window.addEventListener('resize', () => {
+      if (window.innerWidth > 768) {
+        sidebar.classList.remove('mobile-hidden');
+        overlay.classList.remove('visible');
+      } else {
+        sidebar.classList.add('mobile-hidden');
+      }
+    });
+
+    // ─── NAV ITEMS ────────────────────────────────────────────
+    document.querySelectorAll('.nav-item').forEach(item => {
+      item.addEventListener('click', () => {
+        document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+        item.classList.add('active');
+        currentSection = item.dataset.section;
+        currentQuery   = '';
+        searchInput.value = '';
+        clearGenreActive();
+        refresh();
+        if (window.innerWidth <= 768) {
+          sidebar.classList.add('mobile-hidden');
+          overlay.classList.remove('visible');
+        }
+      });
+    });
+
+    // ─── GENRE PILLS ──────────────────────────────────────────
+    function clearGenreActive() {
+      document.querySelectorAll('.genre-pill').forEach(p => p.classList.remove('active'));
+    }
+
+    document.querySelectorAll('.genre-pill').forEach(pill => {
+      pill.addEventListener('click', () => {
+        clearGenreActive();
+        pill.classList.add('active');
+        currentGenre = pill.dataset.genre;
+        currentQuery = '';
+        searchInput.value = '';
+        document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+        refresh();
+        if (window.innerWidth <= 768) {
+          sidebar.classList.add('mobile-hidden');
+          overlay.classList.remove('visible');
+        }
+      });
+    });
+
+    // ─── SEARCH ───────────────────────────────────────────────
+    function debounce(fn, ms) {
+      let t;
+      return (...args) => { clearTimeout(t); t = setTimeout(() => fn(...args), ms); };
+    }
+
+    searchInput.addEventListener('input', debounce(e => {
+      currentQuery = e.target.value.trim();
+      if (!currentQuery) { refresh(); return; }
+      titleEl.textContent = `Results for "${currentQuery}"`;
+      fetchMovies(`${BASE_URL}/search/movie?api_key=${API_KEY}&language=en-US&query=${encodeURIComponent(currentQuery)}&page=1`);
+    }, 400));
+
+    // ─── REFRESH ──────────────────────────────────────────────
+    const sectionMap = {
+      nowplaying: { endpoint: 'now_playing', label: 'Now Playing' },
+      popular:    { endpoint: 'popular',     label: 'Popular'     },
+      toprated:   { endpoint: 'top_rated',   label: 'Top Rated'   },
+      upcoming:   { endpoint: 'upcoming',    label: 'Upcoming'    },
+    };
+
+    function refresh() {
+      if (currentQuery.length >= 2) return;
+
+      if (currentGenre) {
+        const label = document.querySelector(`.genre-pill[data-genre="${currentGenre}"]`)?.dataset.label || 'Genre';
+        titleEl.textContent = label;
+        fetchMovies(`${BASE_URL}/discover/movie?api_key=${API_KEY}&language=en-US&sort_by=popularity.desc&with_genres=${currentGenre}&page=1`);
+      } else {
+        const s = sectionMap[currentSection] || sectionMap.nowplaying;
+        titleEl.textContent = s.label;
+        fetchMovies(`${BASE_URL}/movie/${s.endpoint}?api_key=${API_KEY}&language=en-US&page=1`);
+      }
+    }
+
+    // ─── SPINNER ──────────────────────────────────────────────
+    function showSpinner() {
+      grid.innerHTML = `<div class="spinner-wrap"><div class="spinner"></div></div>`;
+      statusMsg.classList.add('hidden');
+    }
+
+    // ─── FETCH ────────────────────────────────────────────────
+    async function fetchMovies(url) {
+      showSpinner();
+      try {
+        const res  = await fetch(url);
+        const data = await res.json();
+        renderCards(data.results || []);
+      } catch (err) {
+        grid.innerHTML = `<p style="color:#f87171;grid-column:1/-1;text-align:center;padding:60px 0;">Failed to load. Check your API key.</p>`;
+        console.error(err);
+      }
+    }
+
+    // ─── RENDER ───────────────────────────────────────────────
+    function renderCards(movies) {
+      grid.innerHTML = '';
+      if (!movies.length) { statusMsg.classList.remove('hidden'); return; }
+      statusMsg.classList.add('hidden');
+
+      movies.forEach((movie, i) => {
+        const { title, poster_path, vote_average } = movie;
+        const poster = poster_path ? `${IMG_BASE}${poster_path}` : FALLBACK;
+        const rating = vote_average ? Number(vote_average).toFixed(1) : 'N/A';
+        const filled = vote_average ? Math.round(vote_average / 2) : 0;
+
+        const card = document.createElement('div');
+        card.className = 'movie-card';
+        card.style.animationDelay = `${i * 0.04}s`;
+        card.innerHTML = `
+          <div class="card-img-wrap">
+            <img src="${poster}" alt="${title}" loading="lazy"
+                 onerror="this.src='${FALLBACK}'" />
+          </div>
+          <div class="card-body">
+            <p class="card-title" title="${title}">${title}</p>
+            <div class="card-meta">
+              <span class="stars">${'★'.repeat(filled)}<span style="color:#374151;">${'★'.repeat(5-filled)}</span></span>
+              <span class="rating-badge">⭐ ${rating}</span>
+            </div>
+          </div>`;
+        grid.appendChild(card);
+      });
+    }
+
+    // ─── INIT ─────────────────────────────────────────────────
+    refresh();
+  </script>
+</body>
+</html>
